@@ -1,0 +1,142 @@
+:root {
+	--bg: #fafafa;
+	--fg: #222;
+	--muted: #6b6b6b;
+	--border: #e4e4e4;
+	--accent: #2a6fdb;
+	--danger: #c0392b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+	margin: 0;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+	background: var(--bg);
+	color: var(--fg);
+	line-height: 1.5;
+}
+
+main {
+	max-width: 640px;
+	margin: 0 auto;
+	padding: 2rem 1rem 4rem;
+}
+
+.header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+h1 {
+	font-size: 1.5rem;
+	margin: 0 0 1.5rem;
+}
+
+p { margin: 0 0 1rem; }
+
+.muted { color: var(--muted); font-size: 0.9rem; }
+
+button, input {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	cursor: pointer;
+	border: 1px solid var(--border);
+	background: #fff;
+	border-radius: 6px;
+	padding: 0.4rem 0.9rem;
+}
+
+button:hover { border-color: var(--accent); }
+
+input[type="text"] {
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	padding: 0.5rem 0.7rem;
+	background: #fff;
+}
+
+input[type="text"]:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+	border-color: transparent;
+}
+
+.add-form {
+	display: flex;
+	gap: 0.5rem;
+	margin-bottom: 1.5rem;
+}
+
+.add-form input[type="text"] {
+	flex: 1;
+}
+
+.todo-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+
+.todo-item {
+	padding: 0.6rem 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.todo-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
+.todo-text {
+	flex: 1;
+	word-break: break-word;
+}
+
+.todo-item.done .todo-text {
+	text-decoration: line-through;
+	color: var(--muted);
+}
+
+.todo-actions {
+	display: flex;
+	gap: 0.4rem;
+	flex-shrink: 0;
+}
+
+.todo-actions button {
+	padding: 0.3rem 0.7rem;
+	font-size: 0.85rem;
+}
+
+button.danger:hover {
+	border-color: var(--danger);
+	color: var(--danger);
+}
+
+.export-link {
+	margin: 0 0 1rem;
+	font-size: 0.9rem;
+}
+
+.export-link a {
+	color: var(--accent);
+	text-decoration: none;
+}
+
+.export-link a:hover {
+	text-decoration: underline;
+}
+
+.site-footer {
+	max-width: 640px;
+	margin: 0 auto;
+	padding: 0 1rem 2rem;
+	text-align: center;
+}

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="stylesheet" href="/static/style.css">
+	<title>{{block "title" .}}Todo{{end}}</title>
+</head>
+<body>
+	<main>
+		{{template "content" .}}
+	</main>
+	<footer class="site-footer">
+		<span class="muted">todo-site · Go + html/template + text/template</span>
+	</footer>
+</body>
+</html>

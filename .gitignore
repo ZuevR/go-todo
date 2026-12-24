@@ -1,0 +1,6 @@
+# данные приложения
+todos.json
+todos.json.*
+
+# бинарник после go build
+/todo-site
