@@ -21,19 +21,35 @@ var textTemplatesFS embed.FS
 //go:embed static
 var staticFS embed.FS
 
-var (
-	tmpl     = template.Must(template.ParseFS(templatesFS, "templates/*.html"))
-	textTmpl = texttemplate.Must(texttemplate.ParseFS(textTemplatesFS, "templates/*.txt.tmpl"))
-	store    *Store
-)
-
 type HomeData struct {
 	Todos []Todo
 }
 
+type app struct {
+	store    *Store
+	tmpl     *template.Template
+	textTmpl *texttemplate.Template
+}
+
+func newApp(store *Store) (*app, error) {
+	tmpl, err := template.ParseFS(templatesFS, "templates/*.html")
+	if err != nil {
+		return nil, err
+	}
+	textTmpl, err := texttemplate.ParseFS(textTemplatesFS, "templates/*.txt.tmpl")
+	if err != nil {
+		return nil, err
+	}
+	return &app{store: store, tmpl: tmpl, textTmpl: textTmpl}, nil
+}
+
 func main() {
-	var err error
-	store, err = NewStore("todos.json")
+	store, err := NewStore("todos.json")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	a, err := newApp(store)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -44,11 +60,11 @@ func main() {
 	}
 	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.FS(sub))))
 
-	http.HandleFunc("/", homeHandler)
-	http.HandleFunc("/add", addHandler)
-	http.HandleFunc("/toggle", toggleHandler)
-	http.HandleFunc("/delete", deleteHandler)
-	http.HandleFunc("/export", exportHandler)
+	http.HandleFunc("/", a.home)
+	http.HandleFunc("/add", a.add)
+	http.HandleFunc("/toggle", a.toggle)
+	http.HandleFunc("/delete", a.delete)
+	http.HandleFunc("/export", a.export)
 
 	// По умолчанию сайт доступен только с этого компьютера.
 	// Другой адрес: ADDR=0.0.0.0:3000 go run .
@@ -61,29 +77,29 @@ func main() {
 	log.Fatal(http.ListenAndServe(addr, nil))
 }
 
-func homeHandler(w http.ResponseWriter, r *http.Request) {
+func (a *app) home(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
 		return
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	data := HomeData{Todos: store.All()}
+	data := HomeData{Todos: a.store.All()}
 
-	if err := tmpl.ExecuteTemplate(w, "base.html", data); err != nil {
+	if err := a.tmpl.ExecuteTemplate(w, "base.html", data); err != nil {
 		log.Println(err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }
 
-func addHandler(w http.ResponseWriter, r *http.Request) {
+func (a *app) add(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	text := strings.TrimSpace(r.FormValue("text"))
 	if text != "" {
-		if err := store.Add(text); err != nil {
+		if err := a.store.Add(text); err != nil {
 			log.Println(err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
@@ -92,7 +108,7 @@ func addHandler(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func toggleHandler(w http.ResponseWriter, r *http.Request) {
+func (a *app) toggle(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -102,7 +118,7 @@ func toggleHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad id", http.StatusBadRequest)
 		return
 	}
-	if err := store.Toggle(id); err != nil {
+	if err := a.store.Toggle(id); err != nil {
 		log.Println(err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -110,7 +126,7 @@ func toggleHandler(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func deleteHandler(w http.ResponseWriter, r *http.Request) {
+func (a *app) delete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -120,7 +136,7 @@ func deleteHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad id", http.StatusBadRequest)
 		return
 	}
-	if err := store.Delete(id); err != nil {
+	if err := a.store.Delete(id); err != nil {
 		log.Println(err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -128,10 +144,10 @@ func deleteHandler(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func exportHandler(w http.ResponseWriter, r *http.Request) {
+func (a *app) export(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="todos.txt"`)
-	if err := textTmpl.ExecuteTemplate(w, "export.txt.tmpl", store.All()); err != nil {
+	if err := a.textTmpl.ExecuteTemplate(w, "export.txt.tmpl", a.store.All()); err != nil {
 		log.Println(err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}

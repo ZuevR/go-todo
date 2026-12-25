@@ -8,13 +8,17 @@ import (
 	"testing"
 )
 
-// useTestStore подменяет глобальное хранилище на пустое во временной папке.
-func useTestStore(t *testing.T) {
+// newTestApp создаёт app с пустым хранилищем во временной папке.
+func newTestApp(t *testing.T) *app {
 	t.Helper()
 	s, _ := newTestStore(t)
-	old := store
-	store = s
-	t.Cleanup(func() { store = old })
+
+	a, err := newApp(s)
+	if err != nil {
+		t.Fatalf("newApp: %v", err)
+	}
+
+	return a
 }
 
 func postForm(h http.HandlerFunc, path string, form url.Values) *httptest.ResponseRecorder {
@@ -26,13 +30,13 @@ func postForm(h http.HandlerFunc, path string, form url.Values) *httptest.Respon
 }
 
 func TestHomeShowsTodos(t *testing.T) {
-	useTestStore(t)
-	if err := store.Add("<b>buy milk</b>"); err != nil {
+	a := newTestApp(t)
+	if err := a.store.Add("<b>buy milk</b>"); err != nil {
 		t.Fatal(err)
 	}
 
 	rec := httptest.NewRecorder()
-	homeHandler(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	a.home(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
@@ -44,66 +48,66 @@ func TestHomeShowsTodos(t *testing.T) {
 }
 
 func TestHomeUnknownPath(t *testing.T) {
-	useTestStore(t)
+	a := newTestApp(t)
 	rec := httptest.NewRecorder()
-	homeHandler(rec, httptest.NewRequest(http.MethodGet, "/nope", nil))
+	a.home(rec, httptest.NewRequest(http.MethodGet, "/nope", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }
 
 func TestAdd(t *testing.T) {
-	useTestStore(t)
+	a := newTestApp(t)
 
-	rec := postForm(addHandler, "/add", url.Values{"text": {"  learn Go  "}})
+	rec := postForm(a.add, "/add", url.Values{"text": {"  learn Go  "}})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", rec.Code)
 	}
-	todos := store.All()
+	todos := a.store.All()
 	if len(todos) != 1 || todos[0].Text != "learn Go" {
 		t.Fatalf("todos = %v, want one trimmed todo", todos)
 	}
 
 	// Пустой текст не добавляет задачу.
-	postForm(addHandler, "/add", url.Values{"text": {"   "}})
-	if n := len(store.All()); n != 1 {
+	postForm(a.add, "/add", url.Values{"text": {"   "}})
+	if n := len(a.store.All()); n != 1 {
 		t.Fatalf("len = %d after empty text, want 1", n)
 	}
 }
 
 func TestAddRejectsGet(t *testing.T) {
-	useTestStore(t)
+	a := newTestApp(t)
 	rec := httptest.NewRecorder()
-	addHandler(rec, httptest.NewRequest(http.MethodGet, "/add", nil))
+	a.add(rec, httptest.NewRequest(http.MethodGet, "/add", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want 405", rec.Code)
 	}
 }
 
 func TestToggleAndDelete(t *testing.T) {
-	useTestStore(t)
-	if err := store.Add("a"); err != nil {
+	a := newTestApp(t)
+	if err := a.store.Add("a"); err != nil {
 		t.Fatal(err)
 	}
 
-	if rec := postForm(toggleHandler, "/toggle", url.Values{"id": {"1"}}); rec.Code != http.StatusSeeOther {
+	if rec := postForm(a.toggle, "/toggle", url.Values{"id": {"1"}}); rec.Code != http.StatusSeeOther {
 		t.Fatalf("toggle status = %d, want 303", rec.Code)
 	}
-	if !store.All()[0].Done {
+	if !a.store.All()[0].Done {
 		t.Fatal("todo is not done after toggle")
 	}
 
-	if rec := postForm(deleteHandler, "/delete", url.Values{"id": {"1"}}); rec.Code != http.StatusSeeOther {
+	if rec := postForm(a.delete, "/delete", url.Values{"id": {"1"}}); rec.Code != http.StatusSeeOther {
 		t.Fatalf("delete status = %d, want 303", rec.Code)
 	}
-	if n := len(store.All()); n != 0 {
+	if n := len(a.store.All()); n != 0 {
 		t.Fatalf("len = %d after delete, want 0", n)
 	}
 }
 
 func TestBadID(t *testing.T) {
-	useTestStore(t)
-	for name, h := range map[string]http.HandlerFunc{"toggle": toggleHandler, "delete": deleteHandler} {
+	a := newTestApp(t)
+	for name, h := range map[string]http.HandlerFunc{"toggle": a.toggle, "delete": a.delete} {
 		rec := postForm(h, "/"+name, url.Values{"id": {"abc"}})
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want 400", name, rec.Code)
@@ -112,16 +116,16 @@ func TestBadID(t *testing.T) {
 }
 
 func TestExport(t *testing.T) {
-	useTestStore(t)
-	if err := store.Add("a"); err != nil {
+	a := newTestApp(t)
+	if err := a.store.Add("a"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Toggle(1); err != nil {
+	if err := a.store.Toggle(1); err != nil {
 		t.Fatal(err)
 	}
 
 	rec := httptest.NewRecorder()
-	exportHandler(rec, httptest.NewRequest(http.MethodGet, "/export", nil))
+	a.export(rec, httptest.NewRequest(http.MethodGet, "/export", nil))
 
 	if got := rec.Header().Get("Content-Disposition"); !strings.Contains(got, "todos.txt") {
 		t.Errorf("Content-Disposition = %q", got)
